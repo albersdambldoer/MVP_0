@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Inter + Fraunces are loaded via next/font/google in app/layout.tsx
+  (weights: Inter 400–600, Fraunces 300–400) to avoid double-fetching.
+*/
+
+:root {
+  --bg-base: #fafaf8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f4f1;
+  --bg-overlay: #eeecea;
+  --border: #e8e8e4;
+  --border-strong: #d4d4ce;
+  --text-primary: #1a1a18;
+  --text-secondary: #6b6b63;
+  --text-tertiary: #a8a89e;
+  --accent: #2d6a4f;
+  --accent-light: #e8f4ee;
+  --accent-hover: #235c42;
+  --accent-text: #1a4d35;
+  --danger: #c0392b;
+  --danger-light: #fdecea;
+  --warning: #b7791f;
+  --warning-light: #fef3cd;
+}
+
+@layer base {
+  html {
+    @apply antialiased;
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: #fafaf8;
+    color: #1a1a18;
+    font-family: var(--font-inter), Inter, system-ui, sans-serif;
+    @apply text-[15px] leading-relaxed;
+  }
+
+  .font-display {
+    font-family: var(--font-fraunces), Fraunces, Georgia, serif;
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow:
+      0 0 0 2px var(--bg-base),
+      0 0 0 4px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #d4d4ce #e8e8e4;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: #e8e8e4;
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: #d4d4ce;
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #c4c4bc;
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
