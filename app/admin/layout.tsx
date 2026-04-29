@@ -51,7 +51,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
           <p className="text-xs text-text-ter">Signed in as admin</p>
         </div>
       </aside>
-      <div className="min-w-0 flex-1 px-5 py-8 md:px-10 md:py-10">{children}</div>
+      <div className="min-w-0 flex-1 px-5 py-8 md:px-10 md:py-10">
+        <div className="mb-6 flex items-start gap-3 rounded-xl border border-[#B7791F]/20 bg-[#FAEEDA] p-4 md:hidden">
+          <span className="text-lg text-[#B7791F]" aria-hidden>
+            ⚠
+          </span>
+          <div>
+            <p className="text-sm font-medium text-[#633806]">Best viewed on desktop</p>
+            <p className="mt-0.5 text-xs text-[#B7791F]">
+              The admin panel is optimised for larger screens.
+            </p>
+          </div>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

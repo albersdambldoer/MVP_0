@@ -18,9 +18,6 @@ import { buttonVariants } from "@/components/ui/Button";
 import { getFreeCatalogForLanding, getPremiumCTACollection } from "@/lib/data/collections-catalog";
 import type { CollectionIconKey } from "@/lib/data/collections-catalog";
 
-const HERO_SRC =
-  "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
-
 const iconFor = (k: CollectionIconKey) => {
   const m: Record<CollectionIconKey, React.ReactNode> = {
     windows: <Home className="h-7 w-7 text-accent" />,
@@ -96,23 +93,18 @@ export function LandingPage() {
             </div>
           </div>
           <div className="relative w-full min-w-0">
-            <div className="relative w-full overflow-hidden rounded-3xl border border-border-default aspect-[4/3]">
-              <video
-                className="h-full w-full object-cover"
-                src={HERO_SRC}
-                autoPlay
-                muted
-                loop
-                playsInline
-                aria-label="Ambient preview"
-              />
-            </div>
-            <div className="absolute bottom-4 left-4 flex max-w-[90%] items-center gap-2 rounded-full border border-border-default bg-white/90 px-4 py-2 text-xs font-medium text-text-pri shadow-none backdrop-blur-md">
-              <span
-                className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent"
-                aria-hidden
-              />
-              Live from Oslo, Norway
+            <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-3xl border border-[#E8E8E4] bg-gradient-to-br from-[#1A4D35] via-[#2D6A4F] to-[#4A9670]">
+              <div className="px-8 text-center text-white">
+                <p className="font-display text-3xl font-light leading-snug">
+                  &ldquo;The world is more beautiful when you slow down.&rdquo;
+                </p>
+                <div className="mt-6 flex items-center justify-center gap-2">
+                  <div className="h-2 w-2 animate-pulse rounded-full bg-white/60" />
+                  <span className="text-sm uppercase tracking-widest text-white/60">
+                    Ambient Life
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

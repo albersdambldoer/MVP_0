@@ -84,18 +84,21 @@ export function ModerationQueue({ initial }: { initial: VideoWithRelations[] }) 
                   {[v.city, v.country].filter(Boolean).join(", ") || "—"}
                 </p>
                 <p className="text-xs text-text-ter">now</p>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  <button
                     type="button"
-                    size="sm"
-                    variant="primary"
+                    className="rounded-lg bg-[#2D6A4F] px-4 py-1.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#235C42]"
                     onClick={() => void patch(v.id, "approved")}
                   >
                     Approve
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setRejectId(v.id)}>
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-lg border border-[#E8E8E4] px-4 py-1.5 text-sm font-medium text-[#6B6B63] transition-colors duration-200 hover:border-[#C0392B] hover:text-[#C0392B]"
+                    onClick={() => setRejectId(v.id)}
+                  >
                     Reject
-                  </Button>
+                  </button>
                   <Button
                     type="button"
                     size="sm"
@@ -109,13 +112,21 @@ export function ModerationQueue({ initial }: { initial: VideoWithRelations[] }) 
               {expanded === v.id ? (
                 <div className="border-t border-border-default bg-bg-subtle px-4 py-4 md:px-6">
                   <p className="text-xs text-text-sec">{v.description}</p>
-                  <div className="mt-4 flex gap-2">
-                    <Button type="button" variant="primary" onClick={() => void patch(v.id, "approved")}>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="rounded-lg bg-[#2D6A4F] px-4 py-1.5 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#235C42]"
+                      onClick={() => void patch(v.id, "approved")}
+                    >
                       Approve
-                    </Button>
-                    <Button type="button" variant="danger" onClick={() => setRejectId(v.id)}>
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-lg border border-[#E8E8E4] px-4 py-1.5 text-sm font-medium text-[#6B6B63] transition-colors duration-200 hover:border-[#C0392B] hover:text-[#C0392B]"
+                      onClick={() => setRejectId(v.id)}
+                    >
                       Reject
-                    </Button>
+                    </button>
                   </div>
                 </div>
               ) : null}
