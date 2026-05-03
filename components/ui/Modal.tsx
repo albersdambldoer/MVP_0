@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/cn";
 
 export interface ModalProps {
   open: boolean;
@@ -10,9 +11,18 @@ export interface ModalProps {
   title?: string;
   children: ReactNode;
   labelledBy?: string;
+  /** Replaces default `max-w-lg` on the dialog panel */
+  panelClassName?: string;
 }
 
-export function Modal({ open, onClose, title, children, labelledBy }: ModalProps) {
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  labelledBy,
+  panelClassName,
+}: ModalProps) {
   const titleId = labelledBy ?? "ambient-modal-title";
 
   useEffect(() => {
@@ -38,7 +48,10 @@ export function Modal({ open, onClose, title, children, labelledBy }: ModalProps
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className="relative w-full max-w-lg rounded-3xl border border-border-default bg-bg-surface p-10 shadow-none"
+        className={cn(
+          "relative w-full rounded-3xl border border-border-default bg-bg-surface p-10 shadow-none",
+          panelClassName ?? "max-w-lg",
+        )}
       >
         <Button
           type="button"

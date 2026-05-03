@@ -8,7 +8,6 @@ import type { Plan, VideoWithRelations } from "@/types";
 import { Badge } from "@/components/ui/Badge";
 import { RatingCompact } from "@/components/ui/RatingCompact";
 import { ViewCount } from "@/components/ui/ViewCount";
-import { useWatchModeOptional } from "@/components/player/WatchModeContext";
 
 const PREVIEW_SRC =
   "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
@@ -48,7 +47,6 @@ export function VideoCard({
   onOpen,
 }: VideoCardProps) {
   const href = hrefProp ?? `/watch?v=${video.id}`;
-  const watch = useWatchModeOptional();
   const categoryName = video.category?.name ?? "Ambient";
   const location = [video.city, video.country].filter(Boolean).join(", ") || "";
   const creator = video.creator?.display_name ?? "Creator";
@@ -194,18 +192,7 @@ export function VideoCard({
   }
 
   return (
-    <Link
-      href={href}
-      className={shellClass}
-      onMouseEnter={onEnter}
-      onMouseLeave={onLeave}
-      onClick={(e) => {
-        if (watch) {
-          e.preventDefault();
-          watch.openAt(video);
-        }
-      }}
-    >
+    <Link href={href} className={shellClass} onMouseEnter={onEnter} onMouseLeave={onLeave}>
       {cardInner}
     </Link>
   );

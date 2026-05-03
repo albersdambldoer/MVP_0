@@ -9,7 +9,7 @@ import { buttonVariants, Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { VideoCard } from "@/components/ui/VideoCard";
 import { CATALOG, getFreeSidebarSlugs } from "@/lib/data/collections-catalog";
-import { VideoModal } from "./VideoModal";
+import { WatchVideoPrompt } from "./WatchVideoPrompt";
 
 type ApiVideo = VideoWithRelations & { serverLocked: boolean };
 
@@ -336,7 +336,7 @@ export function CollectionsBrowser({ userPlan }: { userPlan: Plan }) {
           </div>
         ) : null}
       </div>
-      <VideoModal
+      <WatchVideoPrompt
         open={!!activeVideo}
         video={activeVideo}
         onClose={() => setActiveVideo(null)}

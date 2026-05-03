@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { FeedbackButton } from "@/components/ui/FeedbackButton";
 import { NavigationProgress } from "@/components/ui/NavigationProgress";
 import { ToastProvider } from "@/components/ui/Toast";
+import { getServerAuth } from "@/lib/auth/session";
 import "./globals.css";
 
 const inter = Inter({
@@ -70,11 +71,14 @@ export const viewport: Viewport = {
   themeColor: "#2D6A4F",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const auth = await getServerAuth();
+  const showFeedback = auth?.profile?.plan === "premium";
+
   return (
     <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
       <body>
@@ -84,7 +88,7 @@ export default function RootLayout({
               <NavigationProgress />
             </Suspense>
             {children}
-            <FeedbackButton />
+            {showFeedback ? <FeedbackButton /> : null}
           </div>
         </ToastProvider>
       </body>

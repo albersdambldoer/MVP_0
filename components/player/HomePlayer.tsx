@@ -1,20 +1,32 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import {
-  ChevronRight,
+  Building2,
+  CloudRain,
+  Dog,
   Heart,
+  Key,
   Lock,
-  MapPin,
-  MoreVertical,
+  Maximize2,
+  Minimize2,
+  Moon,
   Repeat,
+  Search,
+  Shuffle,
   Share2,
-  Flag,
   SlidersHorizontal,
+  Snowflake,
+  Sofa,
+  Sparkles,
+  Trees,
   Volume2,
   VolumeX,
+  Waves,
   X,
 } from "lucide-react";
 import {
@@ -33,6 +45,39 @@ export type HomeCategoryPill = Pick<
 
 const FALLBACK_SRC =
   "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4";
+
+/** Free home: show this many collection rows before the key “more” row. */
+const FREE_HOME_CATEGORY_LIMIT = 3;
+
+const CHROME_IDLE_MS = 2800;
+
+function categoryIconForSlug(slug: string): LucideIcon {
+  const s = slug.toLowerCase();
+  if (s.includes("interior") || s.includes("room") || s.includes("home"))
+    return Sofa;
+  if (s.includes("city") || s.includes("urban")) return Building2;
+  if (
+    s.includes("nature") ||
+    s.includes("forest") ||
+    s.includes("tree") ||
+    s.includes("field")
+  )
+    return Trees;
+  if (s.includes("rain") || s.includes("storm")) return CloudRain;
+  if (s.includes("animal") || s.includes("pet") || s.includes("wild"))
+    return Dog;
+  if (s.includes("snow") || s.includes("winter")) return Snowflake;
+  if (s.includes("night") || s.includes("dark")) return Moon;
+  if (
+    s.includes("water") ||
+    s.includes("ocean") ||
+    s.includes("sea") ||
+    s.includes("wave") ||
+    s.includes("river")
+  )
+    return Waves;
+  return Sparkles;
+}
 
 export interface HomePlayerProps {
   initialVideo: VideoWithRelations;
@@ -58,11 +103,6 @@ export function HomePlayer({
   const [isMuted, setIsMuted] = useState(true);
   const [loopEnabled, setLoopEnabled] = useState(true);
 
-  const [controlsVisible, setControlsVisible] = useState(true);
-  const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
-
   const [mixerOpen, setMixerOpen] = useState(false);
   const [audioMode, setAudioMode] = useState<AmbientAudioMode>("original");
   const [videoVol, setVideoVol] = useState(0.85);
@@ -71,7 +111,13 @@ export function HomePlayer({
   const [ambientPlaying, setAmbientPlaying] = useState(false);
 
   const [isFavorite, setIsFavorite] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
+
+  const [clock, setClock] = useState(() => new Date());
+  const [fullscreen, setFullscreen] = useState(false);
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  const [chromeVisible, setChromeVisible] = useState(true);
+  const chromeIdleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [freeLimitOverlay, setFreeLimitOverlay] = useState(false);
   const freeWatchSecsRef = useRef(0);
@@ -88,25 +134,49 @@ export function HomePlayer({
 
   const touchStartXRef = useRef<number | null>(null);
 
-  const bumpControlsVisibility = useCallback(() => {
-    setControlsVisible(true);
-    if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
-    hideControlsTimerRef.current = setTimeout(() => {
-      setControlsVisible(false);
-    }, 3000);
+  useEffect(() => {
+    const id = setInterval(() => setClock(new Date()), 30_000);
+    return () => clearInterval(id);
   }, []);
 
   useEffect(() => {
-    bumpControlsVisibility();
-    const handler = () => bumpControlsVisibility();
-    window.addEventListener("mousemove", handler);
-    window.addEventListener("touchmove", handler, { passive: true });
+    const onFs = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFs);
+    return () => document.removeEventListener("fullscreenchange", onFs);
+  }, []);
+
+  const bumpChrome = useCallback(() => {
+    setChromeVisible(true);
+    if (chromeIdleRef.current) clearTimeout(chromeIdleRef.current);
+    chromeIdleRef.current = setTimeout(() => {
+      setChromeVisible(false);
+      setMixerOpen(false);
+    }, CHROME_IDLE_MS);
+  }, []);
+
+  useEffect(() => {
+    bumpChrome();
     return () => {
-      window.removeEventListener("mousemove", handler);
-      window.removeEventListener("touchmove", handler);
-      if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
+      if (chromeIdleRef.current) clearTimeout(chromeIdleRef.current);
     };
-  }, [bumpControlsVisibility]);
+  }, [bumpChrome]);
+
+  const cleanedCategories = useMemo(
+    () => categories.filter((cat) => cat && cat.name && cat.name.trim() !== ""),
+    [categories],
+  );
+
+  const { railCategories, extraBehindKey } = useMemo(() => {
+    if (isPremium) {
+      return { railCategories: cleanedCategories, extraBehindKey: 0 };
+    }
+    const free = cleanedCategories.filter((c) => !c.premium_only);
+    const locked = cleanedCategories.filter((c) => c.premium_only);
+    const shownFree = free.slice(0, FREE_HOME_CATEGORY_LIMIT);
+    const unseenFree = Math.max(0, free.length - shownFree.length);
+    const extraBehindKey = locked.length + unseenFree;
+    return { railCategories: shownFree, extraBehindKey };
+  }, [cleanedCategories, isPremium]);
 
   const videoSrc =
     currentVideo.hls_url ?? currentVideo.raw_url ?? FALLBACK_SRC;
@@ -328,12 +398,21 @@ export function HomePlayer({
     } catch {
       pushToast("info", "Could not share");
     }
-    setMoreOpen(false);
   };
 
+  const toggleFullscreen = useCallback(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      void el.requestFullscreen().catch(() => undefined);
+    } else {
+      void document.exitFullscreen().catch(() => undefined);
+    }
+  }, []);
+
   const onTouchStart = (e: React.TouchEvent) => {
+    bumpChrome();
     touchStartXRef.current = e.changedTouches[0]?.clientX ?? null;
-    bumpControlsVisibility();
   };
 
   const onTouchEnd = (e: React.TouchEvent) => {
@@ -344,16 +423,31 @@ export function HomePlayer({
     if (end - start < -60) void handleNextVideo();
   };
 
-  const categorySlugUpper = (
-    currentVideo.category?.slug ?? "ambient"
-  ).toUpperCase();
   const locLine = [currentVideo.city, currentVideo.country]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
+  const locLineCaps = locLine.toUpperCase();
+  const windowTitle = (currentVideo.title || "Ambient window").toUpperCase();
+  const timeLine = `${clock
+    .toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    })
+    .toUpperCase()}, ${clock
+    .toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    .toUpperCase()}`;
+
+  const chromeWrap = cn(
+    "transition-opacity duration-300 ease-out",
+    chromeVisible ? "opacity-100" : "pointer-events-none opacity-0",
+  );
 
   return (
     <div
+      ref={shellRef}
       className="fixed inset-0 z-0 bg-[#0D0D0D]"
+      onMouseMove={bumpChrome}
+      onPointerDownCapture={bumpChrome}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
       style={{ touchAction: "manipulation" }}
@@ -404,175 +498,209 @@ export function HomePlayer({
         </div>
       ) : null}
 
-      {/* Controls overlay */}
-      <div
+      {/* Top bar */}
+      <header
         className={cn(
-          "absolute inset-0 z-10 transition-opacity duration-500",
-          controlsVisible
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0",
+          "absolute left-0 right-0 top-0 z-40 px-5 pt-6 md:px-8 md:pt-8",
+          chromeWrap,
         )}
-        aria-hidden={!controlsVisible}
       >
-        <div className="pointer-events-auto absolute right-6 top-6 flex flex-wrap justify-end gap-2">
-          <button
-            type="button"
-            aria-label={isMuted ? "Unmute" : "Mute"}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur transition-opacity duration-200 hover:opacity-100"
-            onClick={() => setIsMuted((m) => !m)}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-4 md:gap-6">
+          <div className="min-w-0 pr-2 text-left">
+            <p className="font-display text-[11px] font-light uppercase leading-snug tracking-[0.12em] text-white/95 md:text-xs">
+              {windowTitle}
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="font-display shrink-0 text-center text-2xl font-medium tracking-tight drop-shadow-md md:text-3xl lg:text-4xl"
           >
-            {isMuted ? (
-              <VolumeX className="h-[18px] w-[18px] text-white opacity-80" />
+            <span className="text-white">Ambient</span>
+            <span className="text-[#86efac]">Life</span>
+          </Link>
+          <div className="flex min-w-0 flex-col items-end gap-1 pl-2 text-right">
+            {locLineCaps ? (
+              <p className="max-w-[14rem] font-[family-name:var(--font-inter)] text-[10px] font-medium uppercase leading-snug tracking-[0.14em] text-white/90 md:text-[11px]">
+                {locLineCaps}
+              </p>
             ) : (
-              <Volume2 className="h-[18px] w-[18px] text-white opacity-80" />
+              <p className="font-[family-name:var(--font-inter)] text-[10px] font-medium uppercase tracking-[0.14em] text-white/50 md:text-[11px]">
+                Somewhere calm
+              </p>
             )}
-          </button>
+            <p
+              className="font-[family-name:var(--font-inter)] text-[10px] font-medium uppercase tracking-[0.14em] text-white/70 md:text-[11px]"
+              suppressHydrationWarning
+            >
+              {timeLine}
+            </p>
+            {isLoggedIn ? (
+              <Link
+                href="/profile"
+                className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-white/50 transition-colors hover:text-white"
+              >
+                Account
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      {/* Category rail — flush right, vertically centered stack with capped scroll height */}
+      <aside
+        className={cn(
+          "absolute inset-y-0 right-0 z-40 flex min-h-0 w-[5.25rem] flex-col justify-center overflow-hidden pt-14 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:w-[5.5rem]",
+          chromeWrap,
+        )}
+      >
+        <nav
+          className="flex w-full max-h-[min(900px,calc(100dvh-7rem))] min-h-0 shrink-0 flex-col gap-0.5 overflow-y-auto overflow-x-hidden rounded-bl-2xl rounded-tl-2xl border-l border-white/10 bg-black/40 px-2 py-3 shadow-[0_0_24px_rgba(0,0,0,0.25)] backdrop-blur-md scrollbar-none"
+          aria-label="Collections"
+        >
           <button
             type="button"
-            aria-label="Loop toggle"
+            onClick={() => {
+              setSelectedSlug("all");
+              void (async () => {
+                const nv = await fetchRandomVideo({
+                  slug: "all",
+                  excludeId: currentVideo.id,
+                });
+                if (nv) setCurrentVideo(nv);
+              })();
+            }}
             className={cn(
-              "flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur transition-opacity duration-200 hover:opacity-100",
-              loopEnabled ? "opacity-100" : "opacity-70",
+              "flex w-full shrink-0 flex-col items-center gap-1.5 rounded-l-lg py-2.5 text-center transition-colors",
+              selectedSlug === "all"
+                ? "bg-white/12 text-white"
+                : "text-white/55 hover:bg-white/8 hover:text-white",
             )}
-            onClick={() => setLoopEnabled((l) => !l)}
           >
-            <Repeat className="h-[18px] w-[18px] text-white opacity-80" />
+            <Sparkles className="h-5 w-5" strokeWidth={1.25} />
+            <span className="font-[family-name:var(--font-inter)] text-[8.5px] font-semibold uppercase leading-tight tracking-[0.06em]">
+              All
+            </span>
           </button>
-          <button
-            type="button"
-            aria-label="Audio mixer"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur transition-opacity duration-200 hover:opacity-100"
-            onClick={() => setMixerOpen((o) => !o)}
-          >
-            <SlidersHorizontal className="h-[18px] w-[18px] text-white opacity-80" />
-          </button>
-          {isLoggedIn ? (
+          {railCategories.map((c) => {
+            const active = selectedSlug === c.slug;
+            const Icon = categoryIconForSlug(c.slug);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => {
+                  setSelectedSlug(c.slug);
+                  void (async () => {
+                    const nv = await fetchRandomVideo({
+                      slug: c.slug,
+                      excludeId: currentVideo.id,
+                    });
+                    if (nv) setCurrentVideo(nv);
+                  })();
+                }}
+                className={cn(
+                  "flex w-full shrink-0 flex-col items-center gap-1.5 rounded-l-lg py-2.5 text-center transition-colors",
+                  active && "bg-white/12 text-white",
+                  !active && "text-white/55 hover:bg-white/8 hover:text-white",
+                )}
+              >
+                <Icon className="h-5 w-5" strokeWidth={1.25} aria-hidden />
+                <span className="max-w-full px-0.5 font-[family-name:var(--font-inter)] text-[8.5px] font-semibold uppercase leading-tight tracking-[0.05em]">
+                  {c.name}
+                </span>
+              </button>
+            );
+          })}
+          {!isPremium && extraBehindKey > 0 ? (
             <button
               type="button"
-              aria-label="Favorite"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur transition-opacity duration-200 hover:opacity-100"
-              onClick={() => void toggleFavorite()}
+              className="flex w-full shrink-0 flex-col items-center gap-1 rounded-l-lg py-2.5 text-center text-white/45 transition-colors hover:bg-white/8 hover:text-white/80"
+              onClick={() => router.push("/pricing")}
+              aria-label={`Unlock ${extraBehindKey} more collections`}
             >
-              <Heart
-                className={cn(
-                  "h-[18px] text-white opacity-80",
-                  isFavorite && "fill-white",
-                )}
-              />
+              <Key className="h-5 w-5" strokeWidth={1.25} aria-hidden />
+              <span className="font-[family-name:var(--font-inter)] text-[8.5px] font-semibold uppercase leading-tight tracking-[0.06em]">
+                +{extraBehindKey}
+              </span>
             </button>
           ) : null}
-          {isLoggedIn ? (
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="More actions"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur transition-opacity duration-200 hover:opacity-100"
-                onClick={() => setMoreOpen((m) => !m)}
-              >
-                <MoreVertical className="h-[18px] w-[18px] text-white opacity-80" />
-              </button>
-              {moreOpen ? (
-                <div className="absolute right-0 top-12 min-w-[10rem] rounded-xl border border-white/15 bg-black/80 py-2 text-sm text-white shadow-lg backdrop-blur-md">
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-white/10"
-                    onClick={() => void shareClip()}
-                  >
-                    <Share2 className="h-4 w-4" aria-hidden /> Share video
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-white/10"
-                    onClick={() => {
-                      pushToast(
-                        "info",
-                        "Use the feedback bubble to report this video.",
-                      );
-                      setMoreOpen(false);
-                    }}
-                  >
-                    <Flag className="h-4 w-4" aria-hidden /> Report video
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      </div>
-
-      {/* Next */}
-      <div className="pointer-events-auto absolute right-6 top-1/2 z-20 flex -translate-y-1/2 items-center">
-        <button
-          type="button"
-          className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-black/30 backdrop-blur-sm transition-all duration-200 hover:scale-105 hover:bg-black/50 hover:border-white/35 active:scale-95"
-          aria-label="Next video"
-          onClick={() => void handleNextVideo()}
-        >
-          <ChevronRight size={24} className="text-white" />
-        </button>
-      </div>
+        </nav>
+      </aside>
 
       {/* Mixer panel */}
       <div
         className={cn(
-          "pointer-events-auto absolute bottom-24 right-6 z-30 transition-all duration-300",
-          mixerOpen
-            ? "translate-y-0 opacity-100"
-            : "pointer-events-none translate-y-4 opacity-0",
+          "absolute bottom-24 right-4 z-[45] md:bottom-28 md:right-6",
+          chromeWrap,
         )}
       >
-        <AmbientMixerPanel
-          mode={audioMode}
-          onModeChange={(m) => {
-            setAudioMode(m);
-            if (m === "original") {
-              ambientAudioRef.current?.pause();
-              setAmbientPlaying(false);
-            } else {
+        <div
+          className={cn(
+            "transition-all duration-300",
+            mixerOpen
+              ? "translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-4 opacity-0",
+          )}
+        >
+          <AmbientMixerPanel
+            mode={audioMode}
+            onModeChange={(m) => {
+              setAudioMode(m);
+              if (m === "original") {
+                ambientAudioRef.current?.pause();
+                setAmbientPlaying(false);
+              } else {
+                setAmbientPlaying(true);
+              }
+            }}
+            videoVolume={videoVol}
+            onVideoVolumeChange={setVideoVol}
+            musicVolume={musicVol}
+            onMusicVolumeChange={setMusicVol}
+            selectedTrackIndex={ambientTrackIndex}
+            onSelectTrack={(i) => {
+              setAmbientTrackIndex(i);
               setAmbientPlaying(true);
-            }
-          }}
-          videoVolume={videoVol}
-          onVideoVolumeChange={setVideoVol}
-          musicVolume={musicVol}
-          onMusicVolumeChange={setMusicVol}
-          selectedTrackIndex={ambientTrackIndex}
-          onSelectTrack={(i) => {
-            setAmbientTrackIndex(i);
-            setAmbientPlaying(true);
-            const a = ambientAudioRef.current;
-            if (a) {
-              a.src = ambientTrackSrc(i);
-              if (audioMode !== "original") void a.play().catch(() => undefined);
-            }
-          }}
-          onShuffle={() => {
-            setAmbientTrackIndex(Math.floor(Math.random() * 8));
-            setAmbientPlaying(true);
-          }}
-          ambientPlaying={ambientPlaying}
-          onToggleAmbientPlay={() => {
-            const a = ambientAudioRef.current;
-            if (!a) return;
-            if (a.paused) {
-              void a.play().catch(() => undefined);
+              const a = ambientAudioRef.current;
+              if (a) {
+                a.src = ambientTrackSrc(i);
+                if (audioMode !== "original") void a.play().catch(() => undefined);
+              }
+            }}
+            onShuffle={() => {
+              setAmbientTrackIndex(Math.floor(Math.random() * 8));
               setAmbientPlaying(true);
-            } else {
-              a.pause();
-              setAmbientPlaying(false);
-            }
-          }}
-        />
+            }}
+            ambientPlaying={ambientPlaying}
+            onToggleAmbientPlay={() => {
+              const a = ambientAudioRef.current;
+              if (!a) return;
+              if (a.paused) {
+                void a.play().catch(() => undefined);
+                setAmbientPlaying(true);
+              } else {
+                a.pause();
+                setAmbientPlaying(false);
+              }
+            }}
+          />
+        </div>
       </div>
 
       {/* Suggestion */}
       {suggestion && (
         <div
           className={cn(
-            "pointer-events-auto absolute right-20 top-1/2 z-30 max-w-[220px] -translate-y-1/2 transition-transform duration-300 ease-out",
+            "absolute bottom-36 left-5 z-30 max-w-[220px] md:left-8",
+            chromeWrap,
+          )}
+        >
+        <div
+          className={cn(
+            "transition-all duration-300 ease-out",
             suggestionVisible
-              ? "translate-x-0"
-              : "translate-x-[220px]",
+              ? "pointer-events-auto translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-4 opacity-0",
           )}
           style={{ transitionDuration: suggestionVisible ? "500ms" : "300ms" }}
         >
@@ -622,92 +750,129 @@ export function HomePlayer({
             </div>
           </button>
         </div>
+        </div>
       )}
 
-      {/* Bottom */}
-      <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/80 to-transparent pb-6 pt-16">
-        <div className="pointer-events-auto px-6">
-          <div className="mb-6 flex flex-col gap-1">
-            <div className="mb-4 max-w-[60%]">
-              <span className="inline-flex rounded-full bg-white/20 px-3 py-1 font-medium uppercase tracking-widest text-white backdrop-blur text-xs font-[500]">
-                {categorySlugUpper}
-              </span>
-              <h2 className="font-display mt-2 max-w-xl text-2xl font-light tracking-tight text-white drop-shadow-lg line-clamp-2">
-                {currentVideo.title}
-              </h2>
-              {locLine ? (
-                <p className="mt-1 flex flex-wrap items-center gap-1 text-sm uppercase tracking-[0.1em] text-white/70">
-                  <MapPin className="h-3 w-3 shrink-0 opacity-90" aria-hidden />
-                  {locLine}
-                </p>
-              ) : null}
-              <p className="mt-2 text-xs text-white/50">
-                by{" "}
-                <span suppressHydrationWarning>
-                  {currentVideo.creator?.display_name || "Ambient creator"}
-                </span>
-              </p>
+      {/* Bottom bar — full width, centered content row above safe area */}
+      <div
+        className={cn(
+          "absolute bottom-0 left-0 right-0 z-50 pb-[env(safe-area-inset-bottom,0px)]",
+          chromeWrap,
+        )}
+      >
+        <div className="w-full rounded-t-2xl border-t border-white/10 bg-black/50 shadow-[0_-4px_32px_rgba(0,0,0,0.4)] backdrop-blur-md">
+          <div className="mx-auto flex w-full max-w-[90rem] flex-col items-center gap-3 px-4 py-3 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-6 md:py-3.5">
+            <div className="flex w-full flex-wrap items-center justify-center gap-2 md:w-auto md:justify-start md:gap-3">
+            {!isPremium ? (
+              <Link
+                href="/pricing"
+                className="rounded-full bg-white px-4 py-2 font-[family-name:var(--font-inter)] text-xs font-semibold uppercase tracking-wide text-[#0f172a] transition-colors hover:bg-white/90"
+              >
+                Upgrade
+              </Link>
+            ) : null}
+            <Link
+              href="/upload"
+              className="rounded-full bg-white px-4 py-2 font-[family-name:var(--font-inter)] text-xs font-semibold uppercase tracking-wide text-[#0f172a] transition-colors hover:bg-white/90"
+            >
+              Submit yours
+            </Link>
+            <button
+              type="button"
+              aria-label="Share"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10"
+              onClick={() => void shareClip()}
+            >
+              <Share2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              aria-label={isFavorite ? "Remove bookmark" : "Bookmark"}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10"
+              onClick={() => void toggleFavorite()}
+            >
+              <Heart
+                className={cn(
+                  "h-[18px] w-[18px]",
+                  isFavorite && "fill-white text-white",
+                )}
+                strokeWidth={1.5}
+              />
+            </button>
             </div>
 
-            <div className="-mx-1 flex gap-3 overflow-x-auto pb-1 scrollbar-none">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedSlug("all");
-                  void (async () => {
-                    const nv = await fetchRandomVideo({
-                      slug: "all",
-                      excludeId: currentVideo.id,
-                    });
-                    if (nv) setCurrentVideo(nv);
-                  })();
-                }}
-                className={
-                  selectedSlug === "all"
-                    ? "cursor-pointer whitespace-nowrap rounded-full border border-white bg-white px-4 py-2 text-sm font-medium text-[#0D0D0D] transition-all duration-200"
-                    : "cursor-pointer whitespace-nowrap rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm text-white/65 backdrop-blur-sm transition-all duration-200 hover:border-white/25 hover:bg-white/20 hover:text-white"
-                }
-              >
-                All
-              </button>
-              {categories
-                .filter((cat) => cat && cat.name && cat.name.trim() !== "")
-                .map((c) => {
-                  const active = selectedSlug === c.slug;
-                  const locked = c.premium_only && !isPremium;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        if (locked) {
-                          router.push("/pricing");
-                          return;
-                        }
-                        setSelectedSlug(c.slug);
-                        void (async () => {
-                          const nv = await fetchRandomVideo({
-                            slug: c.slug,
-                            excludeId: currentVideo.id,
-                          });
-                          if (nv) setCurrentVideo(nv);
-                        })();
-                      }}
-                      className={
-                        locked
-                          ? "flex cursor-not-allowed items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-white/15 bg-white/5 px-4 py-2 text-sm text-white/35"
-                          : active
-                            ? "cursor-pointer whitespace-nowrap rounded-full border border-white bg-white px-4 py-2 text-sm font-medium text-[#0D0D0D] transition-all duration-200"
-                            : "cursor-pointer whitespace-nowrap rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm text-white/65 backdrop-blur-sm transition-all duration-200 hover:border-white/25 hover:bg-white/20 hover:text-white"
-                      }
-                    >
-                      {locked ? (
-                        <Lock size={11} className="shrink-0 text-white/35" aria-hidden />
-                      ) : null}
-                      {c.name}
-                    </button>
-                  );
-                })}
+            <div className="flex min-w-0 w-full flex-1 flex-wrap items-center justify-center gap-2 md:w-auto md:max-w-2xl lg:max-w-3xl">
+            <button
+              type="button"
+              className="font-display max-w-full rounded-full border border-white/35 bg-transparent px-5 py-2.5 text-center text-sm font-normal leading-snug tracking-tight text-white transition-colors hover:border-white/55 hover:bg-white/5 sm:text-left md:px-8 md:text-base"
+              onClick={() => void handleNextVideo()}
+            >
+              Open a window somewhere in the world
+            </button>
+            <Link
+              href="/collections"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/35 text-white transition-colors hover:bg-white/10"
+              aria-label="Search collections"
+            >
+              <Search className="h-[18px] w-[18px]" strokeWidth={1.5} />
+            </Link>
+            </div>
+
+            <div className="flex w-full flex-wrap items-center justify-center gap-2 md:w-auto md:justify-end md:gap-2.5">
+            <button
+              type="button"
+              aria-label="Shuffle to another window"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10"
+              onClick={() => void handleNextVideo()}
+            >
+              <Shuffle className="h-[18px] w-[18px]" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              aria-label={loopEnabled ? "Loop on" : "Loop off"}
+              className={cn(
+                "flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10",
+                !loopEnabled && "opacity-50",
+              )}
+              onClick={() => setLoopEnabled((l) => !l)}
+            >
+              <Repeat className="h-[18px] w-[18px]" strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
+              aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10"
+              onClick={() => void toggleFullscreen()}
+            >
+              {fullscreen ? (
+                <Minimize2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              ) : (
+                <Maximize2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label={isMuted ? "Unmute" : "Mute"}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10"
+              onClick={() => setIsMuted((m) => !m)}
+            >
+              {isMuted ? (
+                <VolumeX className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              ) : (
+                <Volume2 className="h-[18px] w-[18px]" strokeWidth={1.5} />
+              )}
+            </button>
+            <button
+              type="button"
+              aria-label="Audio mixer"
+              className={cn(
+                "flex h-10 w-10 items-center justify-center rounded-full border border-white/20 text-white transition-colors hover:bg-white/10",
+                mixerOpen && "bg-white/10",
+              )}
+              onClick={() => setMixerOpen((o) => !o)}
+            >
+              <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.5} />
+            </button>
             </div>
           </div>
         </div>
