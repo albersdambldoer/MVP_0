@@ -1,21 +1,16 @@
 import { redirect } from "next/navigation";
 import { UploadWizard } from "@/components/upload/UploadWizard";
 import { getServerAuth } from "@/lib/auth/session";
+import { isSupabasePublicConfigured } from "@/lib/supabase/env";
 
 export const metadata = {
   title: "Upload",
 };
 
-function missingSupabase() {
-  return (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-}
-
 export default async function UploadPage() {
   /** Local UI check without Supabase: `npm run dev` with no .env auth vars. */
   const devDemoUpload =
-    process.env.NODE_ENV === "development" && missingSupabase();
+    process.env.NODE_ENV === "development" && !isSupabasePublicConfigured();
 
   if (!devDemoUpload) {
     const auth = await getServerAuth();

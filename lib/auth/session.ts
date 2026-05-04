@@ -1,4 +1,7 @@
 import type { User } from "@supabase/supabase-js";
+import { isAuthSessionMissingError } from "@/lib/auth/auth-errors";
+import { debug, logError } from "@/lib/logger";
+import { isSupabasePublicConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/types";
 
@@ -8,10 +11,7 @@ export interface AuthSession {
 }
 
 export async function getServerAuth(): Promise<AuthSession | null> {
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  ) {
+  if (!isSupabasePublicConfigured()) {
     return null;
   }
   try {
@@ -20,19 +20,40 @@ export async function getServerAuth(): Promise<AuthSession | null> {
       data: { user },
       error,
     } = await supabase.auth.getUser();
-    if (error || !user) return null;
-
-    const { data: profile } = await supabase
+    if (error || !user) {
+      if (error) {
+        if (isAuthSessionMissingError(error)) {
+          debug("auth:getUser", "no session (anonymous)");
+        } else {
+          logError("auth:getUser", error, { code: error.code, message: error.message });
+        }
+      }
+      return null;
+    }
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("*")
       .eq("id", user.id)
       .maybeSingle();
 
+    if (profileError) {
+      logError("auth:profiles", profileError, {
+        code: profileError.code,
+        message: profileError.message,
+        userId: user.id,
+      });
+    }
+
     return {
       user,
       profile: profile as Profile | null,
     };
-  } catch {
+  } catch (err) {
+    if (isAuthSessionMissingError(err)) {
+      debug("auth:getServerAuth", "no session (anonymous)");
+    } else {
+      logError("auth:getServerAuth", err);
+    }
     return null;
   }
 }

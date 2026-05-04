@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { logError } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthActionState = { error?: string; ok?: boolean };
@@ -19,8 +20,12 @@ export async function signInWithPassword(
   try {
     const supabase = await createClient();
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
+    if (error) {
+      logError("auth:signIn", error);
+      return { error: error.message };
+    }
   } catch (e) {
+    logError("auth:signIn", e);
     return {
       error:
         e instanceof Error
@@ -62,8 +67,12 @@ export async function signUpWithPassword(
         data: { display_name: displayName, role },
       },
     });
-    if (error) return { error: error.message };
+    if (error) {
+      logError("auth:signUp", error, { role });
+      return { error: error.message };
+    }
   } catch (e) {
+    logError("auth:signUp", e);
     return {
       error:
         e instanceof Error

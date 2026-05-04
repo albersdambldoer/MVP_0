@@ -7,17 +7,12 @@ import {
   fetchMyProfileVideos,
   getDemoProfileVideoBuckets,
 } from "@/lib/data/profile-videos";
+import { isSupabasePublicConfigured } from "@/lib/supabase/env";
 import type { Profile } from "@/types";
 
 export const metadata = {
   title: "Profile",
 };
-
-function missingSupabase() {
-  return (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
-}
 
 function profileField(label: string, value: string | null | undefined) {
   const display = value?.trim() || "—";
@@ -63,7 +58,7 @@ function AccountCard({
 
 export default async function ProfilePage() {
   const devDemo =
-    process.env.NODE_ENV === "development" && missingSupabase();
+    process.env.NODE_ENV === "development" && !isSupabasePublicConfigured();
 
   if (!devDemo) {
     const auth = await getServerAuth();

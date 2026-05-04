@@ -16,6 +16,48 @@ create table public.profiles (
   updated_at timestamptz default now()
 );
 
+-- When a row is created in auth.users (sign-up), mirror it into public.profiles.
+-- Sign-up only writes user_metadata to auth; it does not insert into public by itself.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  meta_role text;
+  r user_role;
+begin
+  meta_role := lower(trim(coalesce(new.raw_user_meta_data->>'role', 'viewer')));
+  r := case meta_role
+    when 'creator' then 'creator'::user_role
+    when 'admin' then 'admin'::user_role
+    else 'viewer'::user_role
+  end;
+
+  insert into public.profiles (id, email, display_name, role)
+  values (
+    new.id,
+    coalesce(new.email, ''),
+    nullif(trim(coalesce(new.raw_user_meta_data->>'display_name', '')), ''),
+    r
+  )
+  on conflict (id) do update
+    set
+      email = excluded.email,
+      display_name = coalesce(excluded.display_name, public.profiles.display_name),
+      role = excluded.role,
+      updated_at = now();
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
 create table public.categories (
   id uuid primary key default uuid_generate_v4(),
   name text not null,

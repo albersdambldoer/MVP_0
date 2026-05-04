@@ -1,4 +1,9 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { debug, warn } from "@/lib/logger";
+import {
+  getSupabaseServiceRoleKey,
+  getSupabaseUrl,
+} from "@/lib/supabase/env";
 
 let cached: SupabaseClient | null | undefined;
 
@@ -7,13 +12,21 @@ let cached: SupabaseClient | null | undefined;
  */
 export function getServiceClient(): SupabaseClient | null {
   if (cached !== undefined) return cached;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = getSupabaseUrl();
+  const key = getSupabaseServiceRoleKey();
   if (!url || !key) {
+    const missing: string[] = [];
+    if (!url) missing.push("NEXT_PUBLIC_SUPABASE_URL");
+    if (!key) missing.push("SUPABASE_SERVICE_ROLE_KEY");
+    warn(
+      "supabase:service",
+      "Service client unavailable — set URL + SUPABASE_SERVICE_ROLE_KEY. Missing:",
+      missing.join(", "),
+    );
     cached = null;
     return null;
   }
-  cached = createClient(url, key, {
+  debug("supabase:service", "Service-role client initialized");  cached = createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   return cached;
